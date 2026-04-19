@@ -17,7 +17,7 @@ directly by AI clients such as Claude and ChatGPT, and is gated by OAuth 2.1
 
 - .NET 10 SDK
 - Docker (for the `database/` sample)
-- A Microsoft Entra ID tenant (for authentication setup)
+- A Microsoft Entra ID tenant — see [**docs/entra-setup.md**](./docs/entra-setup.md) for the full auth setup walkthrough.
 
 ## Shared tech
 

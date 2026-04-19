@@ -55,8 +55,8 @@ OpenAPI doc served at `http://localhost:5080/openapi/v1.json`.
 
 ## 2. Register & configure the MCP server in Entra ID
 
-Same as the database sample — create an `mcp-wms-openapi` app registration,
-expose an `mcp.access` scope, and drop the IDs into env vars:
+Follow the shared guide: [**docs/entra-setup.md**](../docs/entra-setup.md).
+Then drop the IDs into env vars:
 
 ```bash
 export AzureAd__TenantId=<your-tenant-id>

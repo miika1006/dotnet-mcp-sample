@@ -43,14 +43,13 @@ previously ran an older Postgres here, don't reuse its data dir.
 
 ## 2. Register the API in Entra ID
 
-1. **App registration → New registration**. Give it a name, e.g. `mcp-wms-api`.
-2. **Expose an API → Add a scope**:
-   - Scope name: `mcp.access`
-   - Who can consent: Admins and users
-   - Accept defaults for the rest.
-3. Copy **Application (client) ID** and **Directory (tenant) ID**.
-4. Create a second app registration for the AI client, or use an existing one,
-   and add delegated permission to the `mcp.access` scope above.
+Follow the shared guide: [**docs/entra-setup.md**](../docs/entra-setup.md).
+The short version:
+
+1. Register an API app (e.g. `mcp-wms-db-api`) and expose scope `mcp.access`.
+2. Register a client app (e.g. `mcp-wms-client`) and grant it delegated
+   permission for `mcp.access` — click **Grant admin consent**.
+3. Copy the API app's **Application (client) ID** and **Directory (tenant) ID**.
 
 ## 3. Configure the server
 

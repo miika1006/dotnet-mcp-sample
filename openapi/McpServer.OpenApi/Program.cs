@@ -11,19 +11,17 @@ var documentUrl = new Uri(builder.Configuration["OpenApi:DocumentUrl"]
 var upstreamBaseUrl = new Uri(builder.Configuration["OpenApi:BaseUrl"]
     ?? new Uri(documentUrl, "/").ToString());
 
-// Load tools once at startup using a throwaway HttpClient — avoids BuildServiceProvider anti-pattern.
-// If the upstream OpenAPI doc is down, we fail fast with a clear error.
-Dictionary<string, OpenApiToolDescriptor> toolsByName;
+Dictionary<string, OpenApiTool> toolsByName;
 using (var loaderHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
-using (var startupLoggerFactory = LoggerFactory.Create(b => b.AddConsole()))
+using (var lf = LoggerFactory.Create(b => b.AddConsole()))
 {
-    var loader = new OpenApiToolLoader(loaderHttp, startupLoggerFactory.CreateLogger<OpenApiToolLoader>());
-    var tools = await loader.LoadAsync(documentUrl, CancellationToken.None);
-    toolsByName = tools.ToDictionary(t => t.Name, StringComparer.Ordinal);
+    var bridge = new OpenApiBridge(loaderHttp, lf.CreateLogger<OpenApiBridge>());
+    toolsByName = (await bridge.LoadAsync(documentUrl, CancellationToken.None))
+        .ToDictionary(t => t.Name, StringComparer.Ordinal);
 }
-builder.Services.AddSingleton<IReadOnlyDictionary<string, OpenApiToolDescriptor>>(toolsByName);
+builder.Services.AddSingleton<IReadOnlyDictionary<string, OpenApiTool>>(toolsByName);
 
-builder.Services.AddHttpClient<HttpToolInvoker>(c =>
+builder.Services.AddHttpClient<OpenApiBridge>(c =>
 {
     c.BaseAddress = upstreamBaseUrl;
     c.Timeout = TimeSpan.FromSeconds(30);
@@ -36,48 +34,29 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddMcpServer()
     .WithHttpTransport(options => options.Stateless = true)
-    .WithListToolsHandler((ctx, ct) =>
+    .WithListToolsHandler((ctx, ct) => ValueTask.FromResult(new ListToolsResult
     {
-        var toolList = toolsByName.Values
-            .Select(d => new Tool
-            {
-                Name = d.Name,
-                Description = d.Description,
-                InputSchema = JsonSerializer.SerializeToElement(d.InputSchema),
-            })
-            .ToList();
-        return ValueTask.FromResult(new ListToolsResult { Tools = toolList });
-    })
+        Tools = toolsByName.Values.Select(t => new Tool
+        {
+            Name = t.Name,
+            Description = t.Description,
+            InputSchema = JsonSerializer.SerializeToElement(t.InputSchema),
+        }).ToList()
+    }))
     .WithCallToolHandler(async (ctx, ct) =>
     {
-        var name = ctx.Params?.Name
-            ?? throw new InvalidOperationException("Missing tool name.");
-        if (!toolsByName.TryGetValue(name, out var descriptor))
-        {
-            return new CallToolResult
-            {
-                IsError = true,
-                Content = [new TextContentBlock { Text = $"Unknown tool: {name}" }]
-            };
-        }
-
-        var args = ctx.Params?.Arguments ?? new Dictionary<string, JsonElement>();
-        var invoker = ctx.Services!.GetRequiredService<HttpToolInvoker>();
+        var name = ctx.Params?.Name ?? throw new InvalidOperationException("Missing tool name.");
+        if (!toolsByName.TryGetValue(name, out var tool))
+            return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = $"Unknown tool: {name}" }] };
         try
         {
-            var body = await invoker.InvokeAsync(descriptor, args, ct);
-            return new CallToolResult
-            {
-                Content = [new TextContentBlock { Text = body }]
-            };
+            var body = await ctx.Services!.GetRequiredService<OpenApiBridge>()
+                .InvokeAsync(tool, ctx.Params?.Arguments ?? new Dictionary<string, JsonElement>(), ct);
+            return new CallToolResult { Content = [new TextContentBlock { Text = body }] };
         }
         catch (Exception ex)
         {
-            return new CallToolResult
-            {
-                IsError = true,
-                Content = [new TextContentBlock { Text = ex.Message }]
-            };
+            return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = ex.Message }] };
         }
     });
 

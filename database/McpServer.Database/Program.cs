@@ -1,13 +1,10 @@
-using McpServer.Database.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Identity.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Wms")
-    ?? throw new InvalidOperationException("Missing ConnectionStrings:Wms");
-builder.Services.AddNpgsqlDataSource(connectionString);
-builder.Services.AddSingleton<WmsRepository>();
+builder.Services.AddNpgsqlDataSource(builder.Configuration.GetConnectionString("Wms")
+    ?? throw new InvalidOperationException("Missing ConnectionStrings:Wms"));
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

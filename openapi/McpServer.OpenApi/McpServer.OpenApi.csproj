@@ -10,7 +10,7 @@
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.2.0" />
     <PackageReference Include="Microsoft.Identity.Web" Version="4.7.0" />
-    <PackageReference Include="Microsoft.OpenApi" Version="3.5.2" />
+    <PackageReference Include="Microsoft.OpenApi" Version="3.5.4" />
     <PackageReference Include="Microsoft.OpenApi.YamlReader" Version="3.5.2" />
   </ItemGroup>
 
